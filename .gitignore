@@ -31,3 +31,11 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Heavy AI Model weights
+*.safetensors
+*.pth
+*.pt
+*.bin
+*.onnx
+*.h5
