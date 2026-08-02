@@ -26,8 +26,10 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 AUDIO_MODEL_PATH = os.path.join(SCRIPT_DIR, "audio-model")
 VISION_MODEL_PATH = os.path.join(
     SCRIPT_DIR, "vision-model/deepfake_face_detector.pth")
-VISION_FACE_DETECTOR_PATH = os.path.join(
-    SCRIPT_DIR, "vision-model/yolov8n-face.pt")
+_onnx_path = os.path.join(SCRIPT_DIR, "vision-model/yolov8n-face.onnx")
+_pt_path = os.path.join(SCRIPT_DIR, "vision-model/yolov8n-face.pt")
+VISION_FACE_DETECTOR_PATH = _onnx_path if os.path.exists(_onnx_path) else _pt_path
+
 SYNTHETIC_MODEL_PATH = os.path.join(
     SCRIPT_DIR, "vision-model/synthetic_media_detector.pth")
 
