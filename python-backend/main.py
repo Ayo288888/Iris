@@ -61,77 +61,91 @@ TEXT_MODEL_PATH = os.path.join(
 TEXT_VECTORIZER_PATH = os.path.join(
     SCRIPT_DIR, "text-model/tfidf_vectorizer.pkl")
 
-def download_models_if_missing():
-    """Ensure all heavy model weights are downloaded from Hugging Face if not present."""
+def download_models_if_missing(target="all"):
+    """Ensure heavy model weights are downloaded from Hugging Face if not present."""
     try:
         from huggingface_hub import hf_hub_download
         repo_id = "Iloriayomide/Deepfakedetection-models"
         
-        # 1. Vision model classifier (.pth)
-        vision_classifier = os.path.join(SCRIPT_DIR, "vision-model/deepfake_face_detector.pth")
-        if not os.path.exists(vision_classifier):
-            print("[+] Downloading vision classifier from Hugging Face...")
-            os.makedirs(os.path.dirname(vision_classifier), exist_ok=True)
-            hf_hub_download(repo_id=repo_id, filename="vision-model/deepfake_face_detector.pth", local_dir=SCRIPT_DIR)
-            
-        # 2. Vision face detector (.onnx)
-        vision_face = os.path.join(SCRIPT_DIR, "vision-model/yolov8n-face.onnx")
-        if not os.path.exists(vision_face):
-            print("[+] Downloading face detector ONNX model from Hugging Face...")
-            os.makedirs(os.path.dirname(vision_face), exist_ok=True)
-            hf_hub_download(repo_id=repo_id, filename="vision-model/yolov8n-face.onnx", local_dir=SCRIPT_DIR)
+        if target in ["all", "vision"]:
+            vision_classifier = os.path.join(SCRIPT_DIR, "vision-model/deepfake_face_detector.pth")
+            if not os.path.exists(vision_classifier):
+                print("[+] Downloading vision classifier from Hugging Face...")
+                os.makedirs(os.path.dirname(vision_classifier), exist_ok=True)
+                hf_hub_download(repo_id=repo_id, filename="vision-model/deepfake_face_detector.pth", local_dir=SCRIPT_DIR)
+                
+            vision_face = os.path.join(SCRIPT_DIR, "vision-model/yolov8n-face.onnx")
+            if not os.path.exists(vision_face):
+                print("[+] Downloading face detector ONNX model from Hugging Face...")
+                os.makedirs(os.path.dirname(vision_face), exist_ok=True)
+                hf_hub_download(repo_id=repo_id, filename="vision-model/yolov8n-face.onnx", local_dir=SCRIPT_DIR)
 
-        # 3. Audio model (.safetensors and configs)
-        audio_safetensors = os.path.join(SCRIPT_DIR, "audio-model/model.safetensors")
-        if not os.path.exists(audio_safetensors):
-            print("[+] Downloading audio model files from Hugging Face...")
-            os.makedirs(os.path.dirname(audio_safetensors), exist_ok=True)
-            for fn in ["config.json", "model.safetensors", "preprocessor_config.json", "special_tokens_map.json", "tokenizer_config.json", "vocab.json"]:
-                hf_hub_download(repo_id=repo_id, filename=f"audio-model/{fn}", local_dir=SCRIPT_DIR)
+        if target in ["all", "audio"]:
+            audio_safetensors = os.path.join(SCRIPT_DIR, "audio-model/model.safetensors")
+            if not os.path.exists(audio_safetensors):
+                print("[+] Downloading audio model files from Hugging Face...")
+                os.makedirs(os.path.dirname(audio_safetensors), exist_ok=True)
+                for fn in ["config.json", "model.safetensors", "preprocessor_config.json", "special_tokens_map.json", "tokenizer_config.json", "vocab.json"]:
+                    hf_hub_download(repo_id=repo_id, filename=f"audio-model/{fn}", local_dir=SCRIPT_DIR)
     except Exception as e:
         print(f"[!] Warning: Model auto-downloader encountered an error: {e}")
 
-# Check & Download missing models from Hugging Face if running on cloud / clean deployment
-download_models_if_missing()
+# Singletons for Lazy Loading
+_audio_model = None
+_vision_model = None
+_text_model = None
+_sightengine = None
 
-# Initialize Models
-print("Initializing AI Sensors...")
+def get_audio_model():
+    global _audio_model
+    if _audio_model is None:
+        try:
+            download_models_if_missing("audio")
+            _audio_model = DeepfakeAudioDetector(AUDIO_MODEL_PATH)
+            print(" [+] Audio engine activated.")
+        except Exception as e:
+            print(f" [!] Audio engine load error: {e}")
+    return _audio_model
+
+def get_vision_model():
+    global _vision_model
+    if _vision_model is None:
+        try:
+            download_models_if_missing("vision")
+            _vision_model = DeepfakeVisionDetector(VISION_MODEL_PATH, VISION_FACE_DETECTOR_PATH)
+            print(" [+] Vision engine activated.")
+        except Exception as e:
+            print(f" [!] Vision engine load error: {e}")
+    return _vision_model
+
+def get_text_model():
+    global _text_model
+    if _text_model is None:
+        try:
+            _text_model = DeepfakeTextDetector(TEXT_MODEL_PATH, TEXT_VECTORIZER_PATH)
+            print(" [+] Text engine activated.")
+        except Exception as e:
+            print(f" [!] Text engine load error: {e}")
+    return _text_model
+
+def get_sightengine():
+    global _sightengine
+    if _sightengine is None:
+        api_user = os.getenv("SIGHTENGINE_API_USER")
+        api_secret = os.getenv("SIGHTENGINE_API_SECRET")
+        if api_user and api_secret:
+            try:
+                _sightengine = SightengineDetector(api_user, api_secret)
+                print(" [+] Sightengine Cloud engine activated.")
+            except Exception as e:
+                print(f" [!] Sightengine init error: {e}")
+    return _sightengine
 
 
-try:
-    audio_model = DeepfakeAudioDetector(AUDIO_MODEL_PATH)
-    print(" [+] Audio engine activated.")
-except Exception as e:
-    print(f" [!] Audio engine failed: {str(e)}")
-    audio_model = None
-
-try:
-    vision_model = DeepfakeVisionDetector(
-        VISION_MODEL_PATH, VISION_FACE_DETECTOR_PATH)
-    print(" [+] Vision engine activated.")
-except Exception as e:
-    print(f" [!] Vision engine failed: {str(e)}")
-    vision_model = None
-
-try:
-    text_model = DeepfakeTextDetector(TEXT_MODEL_PATH, TEXT_VECTORIZER_PATH)
-    print(" [+] Text engine activated.")
-except Exception as e:
-    print(f" [!] Text engine failed: {str(e)}")
-    text_model = None
-
-try:
-    api_user = os.getenv("SIGHTENGINE_API_USER")
-    api_secret = os.getenv("SIGHTENGINE_API_SECRET")
-    if api_user and api_secret:
-        sightengine = SightengineDetector(api_user, api_secret)
-        print(" [+] Sightengine Cloud engine activated.")
-    else:
-        print(" [!] Sightengine Cloud engine: Missing API credentials.")
-        sightengine = None
-except Exception as e:
-    print(f" [!] Sightengine initialization failed: {str(e)}")
-    sightengine = None
+@app.get("/")
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "service": "TruthLens AI Core Engine"}
 
 
 async def run_in_executor(func, *args):
@@ -172,11 +186,17 @@ async def predict_council(payload: DetectionRequest):
         report = {"is_synthetic": False, "status": "Authentic",
                   "confidence_score": 0, "rationale": "Unknown"}
 
+        # Get instances on-demand
+        audio_model_inst = get_audio_model()
+        vision_model_inst = get_vision_model()
+        text_model_inst = get_text_model()
+        sightengine_inst = get_sightengine()
+
         # Routing Logic
         if mode == "text":
             text_content = asset_response.text
-            if text_model:
-                label, confidence = await run_in_executor(text_model.predict, text_content)
+            if text_model_inst:
+                label, confidence = await run_in_executor(text_model_inst.predict, text_content)
                 is_fake = label == "AI-Generated"
                 report = {
                     "is_synthetic": is_fake,
@@ -190,8 +210,8 @@ async def predict_council(payload: DetectionRequest):
 
         elif mode == "audio" or (mime_type and mime_type.startswith("audio/")):
             # Local Audio check
-            if audio_model:
-                label, confidence = await run_in_executor(audio_model.predict, asset_response.content)
+            if audio_model_inst:
+                label, confidence = await run_in_executor(audio_model_inst.predict, asset_response.content)
                 is_fake = label.lower() in [
                     "manipulated", "synthetic", "ai-generated"]
                 report = {
@@ -202,8 +222,8 @@ async def predict_council(payload: DetectionRequest):
                 }
 
             # Sightengine Audio supervisor
-            if sightengine:
-                s_label, s_conf = await run_in_executor(sightengine.predict_audio, asset_response.content)
+            if sightengine_inst:
+                s_label, s_conf = await run_in_executor(sightengine_inst.predict_audio, asset_response.content)
                 if s_label != "Error":
                     report = {
                         "is_synthetic": s_label == "Synthetic",
@@ -214,8 +234,8 @@ async def predict_council(payload: DetectionRequest):
 
         elif mode == "video" or (mime_type and mime_type.startswith("video/")):
             # Local Video check
-            if vision_model:
-                label, confidence = await run_in_executor(vision_model.predict_video, tmp_name)
+            if vision_model_inst:
+                label, confidence = await run_in_executor(vision_model_inst.predict_video, tmp_name)
                 is_fake = label.lower() in ["fake", "manipulated"]
                 report = {
                     "is_synthetic": is_fake,
@@ -225,8 +245,8 @@ async def predict_council(payload: DetectionRequest):
                 }
 
             # Sightengine Video supervisor
-            if sightengine:
-                s_label, s_conf = await run_in_executor(sightengine.predict_video, tmp_name)
+            if sightengine_inst:
+                s_label, s_conf = await run_in_executor(sightengine_inst.predict_video, tmp_name)
                 if s_label != "Error":
                     report = {
                         "is_synthetic": s_label == "Synthetic",
@@ -237,8 +257,8 @@ async def predict_council(payload: DetectionRequest):
 
         else:  # Default to Image
             # Local Vision check
-            if vision_model:
-                label, confidence = await run_in_executor(vision_model.predict_image, tmp_name)
+            if vision_model_inst:
+                label, confidence = await run_in_executor(vision_model_inst.predict_image, tmp_name)
                 is_fake = label.lower() in ["fake", "manipulated", "synthetic"]
                 report = {
                     "is_synthetic": is_fake,
@@ -248,8 +268,8 @@ async def predict_council(payload: DetectionRequest):
                 }
 
             # Sightengine Image supervisor
-            if sightengine:
-                s_label, s_conf = await run_in_executor(sightengine.predict_image, tmp_name)
+            if sightengine_inst:
+                s_label, s_conf = await run_in_executor(sightengine_inst.predict_image, tmp_name)
                 if s_label != "Error":
                     report = {
                         "is_synthetic": s_label == "Synthetic",
@@ -262,6 +282,7 @@ async def predict_council(payload: DetectionRequest):
         report["analysis_duration"] = duration
         print(f"[COMPLETE] Result: {report['status']} in {duration}s")
         return report
+
 
     finally:
         if os.path.exists(tmp_name):
