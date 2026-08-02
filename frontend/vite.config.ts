@@ -3,9 +3,13 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  nitro: {
+    preset: 'vercel',
+  },
   tanstackStart: {
     server: { entry: "server" },
   },
+
   // Add Vite-specific configuration here (this will be merged)
   vite: {
     server: {
