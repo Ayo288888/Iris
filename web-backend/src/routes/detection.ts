@@ -36,7 +36,6 @@ interface RequestUploadBody {
 interface AnalyzeRequestBody {
   fileUrl?: string;
   url?: string;
-  s3Key?: string;
   fileName: string;
   detectionMode: 'audio' | 'image' | 'video' | 'text';
 }
@@ -74,10 +73,11 @@ router.post('/analyze', optionalAuth, checkRateLimit, async (
     }
 
     const userId = req.user ? req.user.id : (req.ip || 'unknown-guest');
+    const isGuest = !req.user;
 
-    let targetEndpoint = 'predict-council';
+    const targetEndpoint = 'predict-council';
     const pythonServerUrl = `${process.env.PYTHON_AI_URL || 'http://localhost:8000'}`;
-    let accessUrl = fileUrl || url;
+    const accessUrl = fileUrl || url;
 
     console.log(`🤖 [GATEWAY] Routing token to AI Framework -> [${pythonServerUrl}/${targetEndpoint}]`);
 
@@ -112,8 +112,7 @@ router.post('/analyze', optionalAuth, checkRateLimit, async (
       userId,
       isGuest,
       fileName,
-      s3Url: fileUrl,
-      s3Key,
+      fileUrl: accessUrl,
       confidenceScore: confidenceScore,
       status: mappedStatus,
       detectionMode: detectionMode as any,

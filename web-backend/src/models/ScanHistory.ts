@@ -13,8 +13,7 @@ export interface IScanHistory extends Document {
   userId: mongoose.Types.ObjectId | string; // Supports ObjectId for logged-in accounts, or IP address for guests
   isGuest: boolean;
   fileName: string;
-  s3Url: string;
-  s3Key: string; // Crucial reference for the AWS 3-day data lifecycle deletion rule
+  fileUrl?: string;
   confidenceScore: number;
   status: 'Authentic' | 'Manipulated';
   detectionMode: 'audio' | 'image' | 'video' | 'text'; // 🟢 Updated to match the 4 Python core pipelines
@@ -37,13 +36,9 @@ const ScanHistorySchema: Schema = new Schema(
       type: String, 
       required: true 
     },
-    s3Url: { 
+    fileUrl: { 
       type: String, 
-      required: true 
-    },
-    s3Key: { 
-      type: String, 
-      required: true 
+      required: false 
     },
     confidenceScore: { 
       type: Number, 
