@@ -1,12 +1,10 @@
 import { Router, Request, Response } from 'express';
-import { PutObjectCommand, GetObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import axios from 'axios';
-import { s3Client } from '../config/S3';
 import { checkRateLimit } from '../middleware/ratelimiter';
 import { ScanHistory } from '../models/ScanHistory';
 import jwt from 'jsonwebtoken';
 import { TJwtPayload } from '../types';
+
 
 const router = Router();
 
@@ -45,56 +43,28 @@ interface AnalyzeRequestBody {
 
 // ==========================================
 // ROUTE 1: POST /api/detection/request-upload
-// DESC:    Generate a secure presigned URL for direct frontend-to-S3 uploads
+// DESC:    Direct local upload acknowledgment (S3-free)
 // ==========================================
 router.post('/request-upload', optionalAuth, checkRateLimit, async (
   req: Request<{}, {}, RequestUploadBody>, 
   res: Response
 ): Promise<any> => {
-  try {
-    const { fileName, fileType, mode } = req.body;
-
-    if (!fileName || !fileType) {
-      return res.status(400).json({ success: false, message: 'Missing file details (fileName, fileType)' });
-    }
-
-    // Isolate assets cleanly based on their target detection engine context
-    const folderPrefix = mode ? `${mode}s` : 'uploads';
-    const s3Key = `${folderPrefix}/${Date.now()}-${fileName}`;
-    const bucketName = process.env.AWS_BUCKET_NAME || 'truthlens-bucket';
-
-    const command = new PutObjectCommand({
-      Bucket: bucketName,
-      Key: s3Key,
-      ContentType: fileType,
-    });
-
-    const presignedUrl = await getSignedUrl(s3Client, command, { expiresIn: 900 });
-    const publicFileUrl = `https://${bucketName}.s3.${process.env.AWS_REGION || 'us-east-1'}.amazonaws.com/${s3Key}`;
-
-    return res.json({
-      success: true,
-      presignedUrl,
-      s3Key,
-      fileUrl: publicFileUrl
-    });
-
-  } catch (error) {
-    console.error('🔴 Presigned URL Error:', (error as Error).message);
-    return res.status(500).json({ success: false, message: 'Server error generating cloud storage access.' });
-  }
+  return res.json({
+    success: true,
+    message: "Direct upload mode active."
+  });
 });
 
 // ==========================================
 // ROUTE 2: POST /api/detection/analyze
-// DESC:    Handoff the uploaded file pointer to the specific Python AI engine path and save results
+// DESC:    Handoff the file pointer to the specific Python AI engine path and save results
 // ==========================================
 router.post('/analyze', optionalAuth, checkRateLimit, async (
   req: Request<{}, {}, AnalyzeRequestBody>, 
   res: Response
 ): Promise<any> => {
   try {
-    const { fileUrl, s3Key, fileName, detectionMode, url } = req.body;
+    const { fileUrl, fileName, detectionMode, url } = req.body;
 
     if (!fileName || !detectionMode || (!fileUrl && !url)) {
       return res.status(400).json({ 
@@ -104,33 +74,13 @@ router.post('/analyze', optionalAuth, checkRateLimit, async (
     }
 
     const userId = req.user ? req.user.id : (req.ip || 'unknown-guest');
-    const isGuest = !req.user;
 
-    // 1. Map incoming mode parameter directly to the correct Python FastAPI target endpoint URL
-    let targetEndpoint = 'predict-council'; // Use council by default for multi-modal synthesis
-    if (detectionMode === 'audio') targetEndpoint = 'predict-council';
-    else if (detectionMode === 'video' || detectionMode === 'image') targetEndpoint = 'predict-council';
-    else if (detectionMode === 'text') targetEndpoint = 'predict-council';
-
+    let targetEndpoint = 'predict-council';
     const pythonServerUrl = `${process.env.PYTHON_AI_URL || 'http://localhost:8000'}`;
-    
-    // 1.5 Generate a GET presigned URL for the Python backend if we have an s3Key to bypass public access issues
     let accessUrl = fileUrl || url;
-    if (s3Key) {
-      try {
-        const bucketName = process.env.AWS_BUCKET_NAME || 'truthlens-bucket';
-        const getCommand = new GetObjectCommand({
-          Bucket: bucketName,
-          Key: s3Key,
-        });
-        accessUrl = await getSignedUrl(s3Client, getCommand, { expiresIn: 3600 });
-        console.log(`🔑 Generated temporary read access for Python Core: ${s3Key}`);
-      } catch (s3Error) {
-        console.warn('⚠️ Failed to generate presigned GET URL, falling back to public URL:', (s3Error as Error).message);
-      }
-    }
 
     console.log(`🤖 [GATEWAY] Routing token to AI Framework -> [${pythonServerUrl}/${targetEndpoint}]`);
+
     const displayUrl = accessUrl ? String(accessUrl) : '';
     console.log(`   [ASSET] ${displayUrl.substring(0, 100)}${displayUrl.length > 100 ? '...' : ''}`);
     

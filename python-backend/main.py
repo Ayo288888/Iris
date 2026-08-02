@@ -7,7 +7,8 @@ import json
 import asyncio
 import functools
 from typing import Optional, Dict, Any
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
+
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 import tempfile
@@ -186,37 +187,73 @@ def download_asset(url: str):
 
 
 @app.post("/predict-council")
-async def predict_council(payload: DetectionRequest):
-    """Primary routing engine for cross-modal detection."""
+async def predict_council(
+    request: Request,
+    file: Optional[UploadFile] = File(None),
+    fileUrl: Optional[str] = Form(None),
+    url: Optional[str] = Form(None),
+    detectionMode: Optional[str] = Form(None)
+):
+    """Primary routing engine for cross-modal detection (supports direct multipart upload & JSON)."""
     start_time = time.time()
-    mode = payload.detectionMode
-    file_url = payload.fileUrl
+    mode = detectionMode
+    target_url = fileUrl or url
+    file_bytes = b""
+    mime_type = ""
+    text_content = ""
 
-    if not file_url:
-        raise HTTPException(status_code=400, detail="fileUrl is required.")
+    content_type = request.headers.get("content-type", "")
 
-    # Download asset
-    asset_response = await run_in_executor(download_asset, file_url)
-    mime_type = asset_response.headers.get("Content-Type", "")
+    # Parse JSON if request sent application/json
+    if "application/json" in content_type:
+        try:
+            body = await request.json()
+            target_url = body.get("fileUrl") or body.get("url") or target_url
+            mode = body.get("detectionMode") or mode
+        except Exception:
+            pass
 
-    ext = mimetypes.guess_extension(mime_type) or ".jpg"
-    with tempfile.NamedTemporaryFile(suffix=ext, dir=LOCAL_TMP_DIR, delete=False) as tmp:
-        tmp_name = tmp.name
-        tmp.write(asset_response.content)
+    tmp_name = ""
+    if file:
+        file_name = file.filename or "upload"
+        mime_type = file.content_type or ""
+        file_bytes = await file.read()
+        ext = os.path.splitext(file_name)[1] or mimetypes.guess_extension(mime_type) or ".jpg"
+        with tempfile.NamedTemporaryFile(suffix=ext, dir=LOCAL_TMP_DIR, delete=False) as tmp:
+            tmp_name = tmp.name
+            tmp.write(file_bytes)
+        try:
+            text_content = file_bytes.decode("utf-8", errors="ignore")
+        except Exception:
+            pass
+    elif target_url:
+        asset_response = await run_in_executor(download_asset, target_url)
+        mime_type = asset_response.headers.get("Content-Type", "")
+        file_bytes = asset_response.content
+        text_content = getattr(asset_response, "text", "") or file_bytes.decode("utf-8", errors="ignore")
+        ext = mimetypes.guess_extension(mime_type) or ".jpg"
+        with tempfile.NamedTemporaryFile(suffix=ext, dir=LOCAL_TMP_DIR, delete=False) as tmp:
+            tmp_name = tmp.name
+            tmp.write(file_bytes)
+    else:
+        raise HTTPException(status_code=400, detail="Either file upload or fileUrl must be provided.")
+
+    if not mode:
+        if mime_type.startswith("audio/"): mode = "audio"
+        elif mime_type.startswith("video/"): mode = "video"
+        elif mime_type.startswith("image/"): mode = "image"
+        else: mode = "image"
 
     try:
         report = {"is_synthetic": False, "status": "Authentic",
                   "confidence_score": 0, "rationale": "Unknown"}
 
-        # Get instances on-demand
         audio_model_inst = get_audio_model()
         vision_model_inst = get_vision_model()
         text_model_inst = get_text_model()
         sightengine_inst = get_sightengine()
 
-        # Routing Logic
         if mode == "text":
-            text_content = asset_response.text
             if text_model_inst:
                 label, confidence = await run_in_executor(text_model_inst.predict, text_content)
                 is_fake = label == "AI-Generated"
@@ -227,15 +264,12 @@ async def predict_council(payload: DetectionRequest):
                     "rationale": "Local Text Analysis"
                 }
             else:
-                raise HTTPException(
-                    status_code=500, detail="Text model not loaded.")
+                raise HTTPException(status_code=500, detail="Text model not loaded.")
 
         elif mode == "audio" or (mime_type and mime_type.startswith("audio/")):
-            # Local Audio check
             if audio_model_inst:
-                label, confidence = await run_in_executor(audio_model_inst.predict, asset_response.content)
-                is_fake = label.lower() in [
-                    "manipulated", "synthetic", "ai-generated"]
+                label, confidence = await run_in_executor(audio_model_inst.predict, file_bytes)
+                is_fake = label.lower() in ["manipulated", "synthetic", "ai-generated"]
                 report = {
                     "is_synthetic": is_fake,
                     "status": "Manipulated" if is_fake else "Authentic",
@@ -243,9 +277,8 @@ async def predict_council(payload: DetectionRequest):
                     "rationale": "Local Audio Analysis"
                 }
 
-            # Sightengine Audio supervisor
             if sightengine_inst:
-                s_label, s_conf = await run_in_executor(sightengine_inst.predict_audio, asset_response.content)
+                s_label, s_conf = await run_in_executor(sightengine_inst.predict_audio, file_bytes)
                 if s_label != "Error":
                     report = {
                         "is_synthetic": s_label == "Synthetic",
@@ -255,7 +288,6 @@ async def predict_council(payload: DetectionRequest):
                     }
 
         elif mode == "video" or (mime_type and mime_type.startswith("video/")):
-            # Local Video check
             if vision_model_inst:
                 label, confidence = await run_in_executor(vision_model_inst.predict_video, tmp_name)
                 is_fake = label.lower() in ["fake", "manipulated"]
@@ -266,7 +298,6 @@ async def predict_council(payload: DetectionRequest):
                     "rationale": "Local Vision Analysis"
                 }
 
-            # Sightengine Video supervisor
             if sightengine_inst:
                 s_label, s_conf = await run_in_executor(sightengine_inst.predict_video, tmp_name)
                 if s_label != "Error":
@@ -278,7 +309,6 @@ async def predict_council(payload: DetectionRequest):
                     }
 
         else:  # Default to Image
-            # Local Vision check
             if vision_model_inst:
                 label, confidence = await run_in_executor(vision_model_inst.predict_image, tmp_name)
                 is_fake = label.lower() in ["fake", "manipulated", "synthetic"]
@@ -289,7 +319,6 @@ async def predict_council(payload: DetectionRequest):
                     "rationale": "Local Vision Analysis"
                 }
 
-            # Sightengine Image supervisor
             if sightengine_inst:
                 s_label, s_conf = await run_in_executor(sightengine_inst.predict_image, tmp_name)
                 if s_label != "Error":
@@ -305,10 +334,13 @@ async def predict_council(payload: DetectionRequest):
         print(f"[COMPLETE] Result: {report['status']} in {duration}s")
         return report
 
-
     finally:
-        if os.path.exists(tmp_name):
-            os.remove(tmp_name)
+        if tmp_name and os.path.exists(tmp_name):
+            try:
+                os.remove(tmp_name)
+            except Exception:
+                pass
+
 
 if __name__ == "__main__":
     import uvicorn

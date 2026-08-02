@@ -308,77 +308,37 @@ function DeepfakePanel({ onCheckLimit, onTrackScan, headers, onTriggerLimitModal
     if (onCheckLimit()) return;
 
     setIsProcessing(true);
-    setProgress(5);
+    setProgress(15);
 
     const isImage = file.type.startsWith("image/");
     const isVideo = file.type.startsWith("video/");
     const isAudio = file.type.startsWith("audio/");
     const mode = isAudio ? "audio" : (isVideo ? "video" : "image");
 
-    let report: any = null;
-    let duration: any = 0;
-
     try {
-      try {
-        setStatusMessage("Requesting secure upload signature...");
-        const presignResponse = await axios.post(
-          `${API_BASE_URL}/detection/request-upload`,
-          { fileName: file.name, fileType: file.type, mode: mode },
-          { headers, timeout: 5000 }
-        );
+      setStatusMessage(`Analyzing ${mode} directly via TruthLens AI Engine...`);
+      setProgress(40);
 
-        const { presignedUrl, s3Key, fileUrl } = presignResponse.data;
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("detectionMode", mode);
 
-        setStatusMessage(`Uploading ${mode} to cloud storage...`);
-        setProgress(25);
-
-        await axios.put(presignedUrl, file, {
-          headers: { "Content-Type": file.type },
+      const response = await axios.post(
+        `${PYTHON_AI_URL}/predict-council`,
+        formData,
+        {
+          headers: { "Content-Type": "multipart/form-data" },
           onUploadProgress: (progressEvent) => {
             if (progressEvent.total) {
               const percentage = Math.round((progressEvent.loaded * 45) / progressEvent.total);
-              setProgress(25 + percentage);
+              setProgress(40 + percentage);
             }
           },
-        });
+        }
+      );
 
-        setStatusMessage(`Analyzing ${mode} biometrics & artifacts...`);
-        setProgress(75);
-
-        const analysisResponse = await axios.post(
-          `${API_BASE_URL}/detection/analyze`,
-          { fileUrl, s3Key, fileName: file.name, detectionMode: mode },
-          { headers }
-        );
-
-        report = analysisResponse.data.data || analysisResponse.data;
-        duration = analysisResponse.data.analysis_duration || report.analysis_duration;
-      } catch (uploadErr) {
-        console.warn("⚠️ Gateway / S3 upload unavailable. Using direct local analysis pipeline...", uploadErr);
-
-        setStatusMessage(`Processing ${mode} directly via AI Core Engine...`);
-        setProgress(40);
-
-        // Read file as Base64 Data URL for S3-free local analysis
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
-
-        setProgress(70);
-        setStatusMessage(`Running ${mode} deepfake neural scan...`);
-
-        const directResponse = await axios.post(
-          `${PYTHON_AI_URL}/predict-council`,
-          { fileUrl: dataUrl, fileName: file.name, detectionMode: mode },
-          { headers: { "Content-Type": "application/json" } }
-        );
-
-        report = directResponse.data;
-        duration = report.analysis_duration || 1.5;
-      }
+      const report = response.data;
+      const duration = report.analysis_duration || 1.5;
 
       setProgress(100);
       onTrackScan();
@@ -414,10 +374,11 @@ function DeepfakePanel({ onCheckLimit, onTrackScan, headers, onTriggerLimitModal
       if (err?.response?.status === 429) {
         onTriggerLimitModal();
       } else {
-        toast.error(err?.response?.data?.message || err?.message || "An error occurred during media analysis.");
+        toast.error(err?.response?.data?.detail || err?.response?.data?.message || err?.message || "An error occurred during media analysis.");
       }
     }
   };
+
 
 
   return (
