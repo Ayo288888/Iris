@@ -31,7 +31,8 @@ warnings.filterwarnings("ignore")
 # ---------------------------------------------------------------------------
 load_dotenv()
 
-app = FastAPI(title="TruthLens AI Core Engine")
+app = FastAPI(title="TruthLens AI Core Engine", version="2.0.0")
+print("[+] TruthLens AI Core Engine v2.0 starting — slim cloud-first build")
 
 app.add_middleware(
     CORSMiddleware,
