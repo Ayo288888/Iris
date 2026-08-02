@@ -1,6 +1,9 @@
 fastapi
 joblib
-opencv-python
+opencv-python-headless
+huggingface_hub
+onnxruntime
+
 Pillow
 pydantic
 requests

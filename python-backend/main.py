@@ -61,8 +61,42 @@ TEXT_MODEL_PATH = os.path.join(
 TEXT_VECTORIZER_PATH = os.path.join(
     SCRIPT_DIR, "text-model/tfidf_vectorizer.pkl")
 
+def download_models_if_missing():
+    """Ensure all heavy model weights are downloaded from Hugging Face if not present."""
+    try:
+        from huggingface_hub import hf_hub_download
+        repo_id = "Iloriayomide/Deepfakedetection-models"
+        
+        # 1. Vision model classifier (.pth)
+        vision_classifier = os.path.join(SCRIPT_DIR, "vision-model/deepfake_face_detector.pth")
+        if not os.path.exists(vision_classifier):
+            print("[+] Downloading vision classifier from Hugging Face...")
+            os.makedirs(os.path.dirname(vision_classifier), exist_ok=True)
+            hf_hub_download(repo_id=repo_id, filename="vision-model/deepfake_face_detector.pth", local_dir=SCRIPT_DIR)
+            
+        # 2. Vision face detector (.onnx)
+        vision_face = os.path.join(SCRIPT_DIR, "vision-model/yolov8n-face.onnx")
+        if not os.path.exists(vision_face):
+            print("[+] Downloading face detector ONNX model from Hugging Face...")
+            os.makedirs(os.path.dirname(vision_face), exist_ok=True)
+            hf_hub_download(repo_id=repo_id, filename="vision-model/yolov8n-face.onnx", local_dir=SCRIPT_DIR)
+
+        # 3. Audio model (.safetensors and configs)
+        audio_safetensors = os.path.join(SCRIPT_DIR, "audio-model/model.safetensors")
+        if not os.path.exists(audio_safetensors):
+            print("[+] Downloading audio model files from Hugging Face...")
+            os.makedirs(os.path.dirname(audio_safetensors), exist_ok=True)
+            for fn in ["config.json", "model.safetensors", "preprocessor_config.json", "special_tokens_map.json", "tokenizer_config.json", "vocab.json"]:
+                hf_hub_download(repo_id=repo_id, filename=f"audio-model/{fn}", local_dir=SCRIPT_DIR)
+    except Exception as e:
+        print(f"[!] Warning: Model auto-downloader encountered an error: {e}")
+
+# Check & Download missing models from Hugging Face if running on cloud / clean deployment
+download_models_if_missing()
+
 # Initialize Models
 print("Initializing AI Sensors...")
+
 
 try:
     audio_model = DeepfakeAudioDetector(AUDIO_MODEL_PATH)
