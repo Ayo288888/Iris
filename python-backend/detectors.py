@@ -1,38 +1,80 @@
-import torch
-import torch.nn as nn
 import io
 import re
 import math
 import json
 import os
 import random
-import torchaudio
-import soundfile as sf
 import time
-from transformers import Wav2Vec2Processor, Wav2Vec2ForSequenceClassification
-import torchvision.transforms as transforms
-from torchvision.models import efficientnet_v2_s
-from ultralytics import YOLO
-from PIL import Image
-import cv2
-import joblib
-import requests
-import pandas as pd
-import urllib.parse
-import tldextract
 import tempfile
+import urllib.parse
+import requests
 from collections import Counter
 from typing import Tuple, List, Optional, Dict, Any
+
+# Lazy load placeholders
+torch = None
+nn = None
+torchaudio = None
+sf = None
+Wav2Vec2Processor = None
+Wav2Vec2ForSequenceClassification = None
+transforms = None
+efficientnet_v2_s = None
+YOLO = None
+Image = None
+cv2 = None
+joblib = None
+tldextract = None
+pd = None
+
+def _load_audio_deps():
+    global torch, torchaudio, sf, Wav2Vec2Processor, Wav2Vec2ForSequenceClassification
+    if torch is None:
+        import torch as _torch
+        import torchaudio as _torchaudio
+        import soundfile as _sf
+        from transformers import Wav2Vec2Processor as _W2V2P, Wav2Vec2ForSequenceClassification as _W2V2M
+        torch, torchaudio, sf = _torch, _torchaudio, _sf
+        Wav2Vec2Processor, Wav2Vec2ForSequenceClassification = _W2V2P, _W2V2M
+
+def _load_vision_deps():
+    global torch, nn, transforms, efficientnet_v2_s, YOLO, Image, cv2
+    if torch is None:
+        import torch as _torch
+        import torch.nn as _nn
+        import torchvision.transforms as _transforms
+        from torchvision.models import efficientnet_v2_s as _effnet
+        from ultralytics import YOLO as _YOLO
+        from PIL import Image as _Image
+        import cv2 as _cv2
+        torch, nn, transforms = _torch, _nn, _transforms
+        efficientnet_v2_s, YOLO, Image, cv2 = _effnet, _YOLO, _Image, _cv2
+
+def _load_text_deps():
+    global joblib
+    if joblib is None:
+        import joblib as _joblib
+        joblib = _joblib
+
+def _load_phishing_deps():
+    global tldextract, pd
+    if tldextract is None:
+        import tldextract as _tldextract
+        import pandas as _pd
+        tldextract, pd = _tldextract, _pd
+
 
 class DeepfakeAudioDetector:
     TARGET_SAMPLE_RATE = 16000
     MAX_LENGTH_SECONDS = 4.0
 
     def __init__(self, model_path: str, device: Optional[str] = None) -> None:
+        _load_audio_deps()
         if device is None:
             self.device = "cuda" if torch.cuda.is_available() else "cpu"
         else:
             self.device = device
+
 
         self.processor = Wav2Vec2Processor.from_pretrained(model_path)
         self.model = Wav2Vec2ForSequenceClassification.from_pretrained(model_path)
@@ -79,7 +121,9 @@ class DeepfakeAudioDetector:
 
 class DeepfakeVisionDetector:
     def __init__(self, classifier_path: str, face_detector_path: str, device: Optional[str] = None) -> None:
+        _load_vision_deps()
         self.device = torch.device(device or ('cuda' if torch.cuda.is_available() else 'cpu'))
+
         self.face_detector = YOLO(face_detector_path)
         self.classifier = self._load_model(classifier_path).to(self.device)
         self.classifier.eval()
@@ -169,8 +213,10 @@ class DeepfakeVisionDetector:
 
 class DeepfakeTextDetector:
     def __init__(self, classifier_path: str, vectorizer_path: str) -> None:
+        _load_text_deps()
         self.vectorizer = joblib.load(vectorizer_path)
         self.classifier = joblib.load(classifier_path)
+
 
     def predict(self, text: str) -> Tuple[str, int]:
         print(f"[*] [TEXT_MODEL] Starting local analysis...")
@@ -299,8 +345,11 @@ class SightengineDetector:
 
 class PhishingDetector:
     def __init__(self, model_path: str, scaler_path: str, whitelist_path: str) -> None:
+        _load_text_deps()
+        _load_phishing_deps()
         self.model = joblib.load(model_path)
         self.scaler = joblib.load(scaler_path)
+
         try:
             with open(whitelist_path, "r") as f: self.whitelisted_domains = set(json.load(f))
         except: self.whitelisted_domains = set()

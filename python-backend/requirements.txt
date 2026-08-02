@@ -1,3 +1,4 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
 fastapi
 joblib
 opencv-python-headless
@@ -12,6 +13,7 @@ soundfile
 torch
 torchaudio
 torchvision
+
 transformers
 ultralytics
 uvicorn
