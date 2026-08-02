@@ -153,14 +153,35 @@ async def run_in_executor(func, *args):
     return await loop.run_in_executor(None, functools.partial(func, *args))
 
 
+import base64
+
+class DataUrlResponse:
+    def __init__(self, content: bytes, mime_type: str):
+        self.content = content
+        self.headers = {"Content-Type": mime_type}
+        try:
+            self.text = content.decode("utf-8")
+        except Exception:
+            self.text = ""
+
 def download_asset(url: str):
     print(f"[*] [DOWNLOAD] Fetching asset: {url[:60]}...")
+    if url.startswith("data:"):
+        try:
+            header, encoded = url.split(",", 1)
+            mime_type = header.split(";")[0].replace("data:", "")
+            content = base64.b64decode(encoded)
+            return DataUrlResponse(content, mime_type)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Invalid Data URL format: {e}")
+            
     headers = {"User-Agent": "Mozilla/5.0"}
     response = requests.get(url, headers=headers, timeout=30)
     if response.status_code != 200:
         raise HTTPException(
             status_code=400, detail="Failed to download asset.")
     return response
+
 
 
 @app.post("/predict-council")

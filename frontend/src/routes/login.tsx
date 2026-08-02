@@ -129,7 +129,9 @@ function LoginPage() {
                   <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <input
                     type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
                     value={password}
+
                     onChange={(e) => {
                       setPassword(e.target.value);
                       if (error) setError("");

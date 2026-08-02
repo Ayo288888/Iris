@@ -19,8 +19,9 @@ import { useState, useRef, useEffect } from "react";
 import axios from "axios";
 import { toast } from "sonner";
 
-// Target backend API base configuration - Using relative path to leverage Vite proxy
-const API_BASE_URL = "/api";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
+const PYTHON_AI_URL = import.meta.env.VITE_PYTHON_AI_URL || "https://iris-backend.onrender.com";
+
 
 export const Route = createFileRoute("/detect")({
   head: () => ({
@@ -303,72 +304,104 @@ function DeepfakePanel({ onCheckLimit, onTrackScan, headers, onTriggerLimitModal
 
     setIsProcessing(true);
     setProgress(5);
-    setStatusMessage("Requesting secure upload verification signature...");
+
+    const isImage = file.type.startsWith("image/");
+    const isVideo = file.type.startsWith("video/");
+    const isAudio = file.type.startsWith("audio/");
+    const mode = isAudio ? "audio" : (isVideo ? "video" : "image");
+
+    let report: any = null;
+    let duration: any = 0;
 
     try {
-      const isImage = file.type.startsWith("image/");
-      const isVideo = file.type.startsWith("video/");
-      const isAudio = file.type.startsWith("audio/");
-      const mode = isAudio ? "audio" : (isVideo ? "video" : "image");
+      try {
+        setStatusMessage("Requesting secure upload signature...");
+        const presignResponse = await axios.post(
+          `${API_BASE_URL}/detection/request-upload`,
+          { fileName: file.name, fileType: file.type, mode: mode },
+          { headers, timeout: 5000 }
+        );
 
-      // Phase 1: Call gateway to acquire AWS Presigned Upload Target
-      const presignResponse = await axios.post(
-        `${API_BASE_URL}/detection/request-upload`,
-        { fileName: file.name, fileType: file.type, mode: mode },
-        { headers }
-      );
+        const { presignedUrl, s3Key, fileUrl } = presignResponse.data;
 
-      const { presignedUrl, s3Key, fileUrl } = presignResponse.data;
+        setStatusMessage(`Uploading ${mode} to cloud storage...`);
+        setProgress(25);
 
-      // Phase 2: Upload direct payload binary straight to the S3 bucket node
-      setStatusMessage(`Uploading ${mode} securely to AWS S3 storage vault...`);
-      setProgress(25);
+        await axios.put(presignedUrl, file, {
+          headers: { "Content-Type": file.type },
+          onUploadProgress: (progressEvent) => {
+            if (progressEvent.total) {
+              const percentage = Math.round((progressEvent.loaded * 45) / progressEvent.total);
+              setProgress(25 + percentage);
+            }
+          },
+        });
 
-      await axios.put(presignedUrl, file, {
-        headers: { "Content-Type": file.type },
-        onUploadProgress: (progressEvent) => {
-          if (progressEvent.total) {
-            const percentage = Math.round((progressEvent.loaded * 45) / progressEvent.total);
-            setProgress(25 + percentage);
-          }
-        },
-      });
+        setStatusMessage(`Analyzing ${mode} biometrics & artifacts...`);
+        setProgress(75);
 
-      // Phase 3: Submit asset mapping indexes down into Python architecture
-      setStatusMessage(`Analyzing ${mode} biometrics & artifacts...`);
-      setProgress(75);
+        const analysisResponse = await axios.post(
+          `${API_BASE_URL}/detection/analyze`,
+          { fileUrl, s3Key, fileName: file.name, detectionMode: mode },
+          { headers }
+        );
 
-      const analysisResponse = await axios.post(
-        `${API_BASE_URL}/detection/analyze`,
-        { fileUrl, s3Key, fileName: file.name, detectionMode: mode },
-        { headers }
-      );
+        report = analysisResponse.data.data || analysisResponse.data;
+        duration = analysisResponse.data.analysis_duration || report.analysis_duration;
+      } catch (uploadErr) {
+        console.warn("⚠️ Gateway / S3 upload unavailable. Using direct local analysis pipeline...", uploadErr);
+
+        setStatusMessage(`Processing ${mode} directly via AI Core Engine...`);
+        setProgress(40);
+
+        // Read file as Base64 Data URL for S3-free local analysis
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as string);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+
+        setProgress(70);
+        setStatusMessage(`Running ${mode} deepfake neural scan...`);
+
+        const directResponse = await axios.post(
+          `${PYTHON_AI_URL}/predict-council`,
+          { fileUrl: dataUrl, fileName: file.name, detectionMode: mode },
+          { headers: { "Content-Type": "application/json" } }
+        );
+
+        report = directResponse.data;
+        duration = report.analysis_duration || 1.5;
+      }
 
       setProgress(100);
       onTrackScan();
       setIsProcessing(false);
 
-      const report = analysisResponse.data.data;
-      const duration = analysisResponse.data.analysis_duration || report.analysis_duration;
+      if (report) {
+        const isManipulated = report.status === "Manipulated" || report.is_synthetic;
+        const confidence = (report.confidence_score || report.confidenceScore || 90) / 100;
 
-      navigate({
-        to: "/result",
-        search: {
-          type: "deepfake",
-          data: {
-            isDeepfake: report.status === "Manipulated",
-            confidence: report.confidenceScore / 100,
-            analysisDuration: duration,
-            details:
-              analysisResponse.data.message ||
-              (report.status === "Manipulated"
-                ? "Multiple manipulation traces detected across the multi-modal neural scan."
-                : "No significant deepfake patterns found. Media appears authentic."),
+        navigate({
+          to: "/result",
+          search: {
+            type: "deepfake",
+            data: {
+              isDeepfake: isManipulated,
+              confidence: confidence,
+              analysisDuration: duration,
+              details:
+                report.rationale ||
+                (isManipulated
+                  ? "Multiple manipulation traces detected across the multi-modal neural scan."
+                  : "No significant deepfake patterns found. Media appears authentic."),
+            },
+            fileName: file.name,
+            timestamp: new Date().toISOString(),
           },
-          fileName: file.name,
-          timestamp: new Date().toISOString(),
-        },
-      });
+        });
+      }
     } catch (err: any) {
       setIsProcessing(false);
       setProgress(0);
@@ -376,10 +409,11 @@ function DeepfakePanel({ onCheckLimit, onTrackScan, headers, onTriggerLimitModal
       if (err?.response?.status === 429) {
         onTriggerLimitModal();
       } else {
-        toast.error(err?.response?.data?.message || "An error hit the media storage pipeline.");
+        toast.error(err?.response?.data?.message || err?.message || "An error occurred during media analysis.");
       }
     }
   };
+
 
   return (
     <PanelCard title="Deepfake Detection" icon={<ShieldCheck className="h-5 w-5" />}>
