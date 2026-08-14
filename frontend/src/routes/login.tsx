@@ -7,10 +7,10 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/login")({
   head: () => ({
     meta: [
-      { title: "Login · TruthLens" },
-      { name: "description", content: "Sign in to your TruthLens account." },
-      { property: "og:title", content: "Login · TruthLens" },
-      { property: "og:description", content: "Sign in to TruthLens." },
+      { title: "Login · Iris" },
+      { name: "description", content: "Sign in to your Iris account." },
+      { property: "og:title", content: "Login · Iris" },
+      { property: "og:description", content: "Sign in to Iris." },
     ],
   }),
   component: LoginPage,
@@ -72,12 +72,12 @@ function LoginPage() {
         {/* Left Panel */}
         <div className="flex flex-col justify-start bg-[#f4f6ff] px-6 pt-24 pb-12 sm:px-12 relative">
           <div className="absolute top-8 left-6 sm:left-12">
-            <img src="/images/logo.svg" alt="TruthLens" className="h-10 w-auto" />
+            <img src="/images/logo.svg" alt="Iris" className="h-10 w-auto" />
           </div>
           <h1 className="text-3xl font-bold sm:text-4xl mt-12">
             Welcome back to
             <br />
-            <span className="text-primary">TruthLens.</span>
+            <span className="text-primary">Iris.</span>
           </h1>
           <p className="mt-4 max-w-md text-sm text-muted-foreground">
             Sign in to continue verifying media authenticity.
@@ -89,7 +89,7 @@ function LoginPage() {
           <div className="mx-auto w-full max-w-sm">
             <h2 className="text-2xl font-bold">Sign in</h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Use your TruthLens credentials.
+              Use your Iris credentials.
             </p>
 
             {error && (

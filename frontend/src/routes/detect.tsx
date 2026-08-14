@@ -31,12 +31,12 @@ const PYTHON_AI_URL = rawPythonUrl;
 export const Route = createFileRoute("/detect")({
   head: () => ({
     meta: [
-      { title: "Detect · TruthLens" },
+      { title: "Detect · Iris" },
       {
         name: "description",
-        content: "Run TruthLens deepfake, AI-generated content, and phishing analysis.",
+        content: "Run Iris deepfake, AI-generated content, and phishing analysis.",
       },
-      { property: "og:title", content: "TruthLens Detect" },
+      { property: "og:title", content: "Iris Detect" },
       {
         property: "og:description",
         content: "Verify media files, text and suspicious URLs in seconds.",
@@ -92,7 +92,7 @@ function DetectPage() {
             <span className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#6699ff]/30 bg-[#6699ff]/5 px-4 py-1.5 text-sm font-medium text-[#6699ff]">
               <ShieldCheck className="h-4 w-4" /> Multiple detection workflows for media and text.
             </span>
-            <h1 className="mt-5 text-3xl font-bold sm:text-5xl">TruthLens Detect</h1>
+            <h1 className="mt-5 text-3xl font-bold sm:text-5xl">Iris Detect</h1>
             <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground sm:text-lg">
               Select a workflow below, then upload files or paste content for real-time deepfake and AI analysis.
             </p>
@@ -232,7 +232,7 @@ function PanelCard({
         {icon && <span className="text-[#6699ff]">{icon}</span>}
         <span className="font-semibold">{title}</span>
         <span className="inline-flex items-center gap-1 rounded-full bg-[#6699ff]/10 px-2.5 py-1 text-sm font-medium text-[#6699ff]">
-          <ShieldCheck className="h-3.5 w-3.5" /> Powered by TruthLens
+          <ShieldCheck className="h-3.5 w-3.5" /> Powered by Iris
         </span>
       </div>
       {children}
@@ -316,7 +316,7 @@ function DeepfakePanel({ onCheckLimit, onTrackScan, headers, onTriggerLimitModal
     const mode = isAudio ? "audio" : (isVideo ? "video" : "image");
 
     try {
-      setStatusMessage(`Analyzing ${mode} directly via TruthLens AI Engine...`);
+      setStatusMessage(`Analyzing ${mode} directly via Iris AI Engine...`);
       setProgress(40);
 
       const formData = new FormData();

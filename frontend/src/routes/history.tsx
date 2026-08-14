@@ -49,12 +49,12 @@ const API_BASE_URL = "/api";
 export const Route = createFileRoute("/history")({
   head: () => ({
     meta: [
-      { title: "History · TruthLens" },
+      { title: "History · Iris" },
       {
         name: "description",
         content: "Review past deepfake and AI text detection analyses.",
       },
-      { property: "og:title", content: "TruthLens History" },
+      { property: "og:title", content: "Iris History" },
       {
         property: "og:description",
         content: "Access your complete analysis history with detailed results.",

@@ -6,9 +6,9 @@ import { ChevronRight, House } from "lucide-react";
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "About · TruthLens" },
-      { name: "description", content: "Advancing trust through intelligent verification — the team and mission behind TruthLens." },
-      { property: "og:title", content: "About · TruthLens" },
+      { title: "About · Iris" },
+      { name: "description", content: "Advancing trust through intelligent verification — the team and mission behind Iris." },
+      { property: "og:title", content: "About · Iris" },
       { property: "og:description", content: "Advancing trust through intelligent verification." },
     ],
   }),
@@ -95,7 +95,7 @@ function AboutPage() {
               </div>
             </div>
             <p className="mt-6 max-w-190 text-base leading-7 text-muted-foreground sm:text-lg sm:leading-8">
-              TruthLens AI is a cybersecurity research initiative built for the{" "}
+              Iris AI is a cybersecurity research initiative built for the{" "}
               <a href="#" className="text-primary hover:underline">
                 Nigeria Computer Society
               </a>{" "}
@@ -225,7 +225,7 @@ function AboutPage() {
           </h3>
           <p className="mx-auto mt-3 max-w-2xl text-base text-primary-foreground/80 sm:text-lg">
             Upload your first file and get fast, reliable authenticity analysis
-            from TruthLens AI.
+            from Iris AI.
           </p>
           <div className="mt-6">
             <Link

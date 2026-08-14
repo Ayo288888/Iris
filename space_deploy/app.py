@@ -179,10 +179,10 @@ def analyze_url(url_input):
 # ---------------------------------------------------------------------------
 # Gradio UI Construction
 # ---------------------------------------------------------------------------
-with gr.Blocks(title="Truth Lens — AI Core", theme=gr.themes.Soft()) as demo:
+with gr.Blocks(title="Iris — AI Core", theme=gr.themes.Soft()) as demo:
     gr.Markdown(
         """
-        # 🔍 Truth Lens — AI Media Forensics & Deepfake Detection
+        # 🔍 Iris — AI Media Forensics & Deepfake Detection
         Upload media files or enter text/URLs to analyze for AI generation, voice cloning, facial deepfakes, or phishing.
         """
     )

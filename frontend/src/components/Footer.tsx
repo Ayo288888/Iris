@@ -66,7 +66,7 @@ export function Footer() {
 
           {/* Copyright row */}
           <div className="mt-8 flex flex-col items-start justify-between gap-2 border-t border-border/60 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-4">
-            <p>© 2026 TruthLens AI · Nigerian Computer Society (NCS)</p>
+            <p>© 2026 Iris AI · Nigerian Computer Society (NCS)</p>
             <p>
               Developed by{" "}
               <a href="#" className="text-primary transition-colors hover:underline">
@@ -79,7 +79,7 @@ export function Footer() {
         {/* Large background watermark (still visible outside the box) */}
         <div className="pointer-events-none mt-6 select-none overflow-hidden text-center">
           <p className="bg-gradient-to-b from-primary/15 to-transparent bg-clip-text text-[13vw] font-extrabold leading-none tracking-tighter text-transparent sm:text-[12vw] lg:text-[11vw]">
-            TRUTHLENS
+            IRIS
           </p>
         </div>
       </div>

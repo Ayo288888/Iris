@@ -62,12 +62,12 @@ interface AIData {
 export const Route = createFileRoute("/result")({
   head: () => ({
     meta: [
-      { title: "Analysis Result · TruthLens" },
+      { title: "Analysis Result · Iris" },
       {
         name: "description",
         content: "Detailed breakdown of your deepfake or AI analysis result.",
       },
-      { property: "og:title", content: "TruthLens Analysis Result" },
+      { property: "og:title", content: "Iris Analysis Result" },
       {
         property: "og:description",
         content: "Review granular metrics and confidence scores for your scan.",
@@ -106,13 +106,13 @@ function ResultPage() {
       result: data,
       fileName: fileName || "unknown",
       timestamp: timestamp || new Date().toISOString(),
-      analyzer: "TruthLens v1.0",
+      analyzer: "Iris v1.0",
     };
     const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `truthlens-report-${Date.now()}.json`;
+    a.download = `iris-report-${Date.now()}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };

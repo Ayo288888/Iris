@@ -119,7 +119,7 @@ router.post('/predict-council', optionalAuth, checkRateLimit, upload.single('fil
 
     let status: 'Authentic' | 'Manipulated' = 'Authentic';
     let confidenceScore = 60;
-    let rationale = 'TruthLens AI Core (HuggingFace ZeroGPU)';
+    let rationale = 'Iris AI Core (HuggingFace ZeroGPU)';
     let isSynthetic = false;
     let breakdown: Record<string, any> = {};
 
@@ -148,7 +148,7 @@ router.post('/predict-council', optionalAuth, checkRateLimit, upload.single('fil
       confidenceScore = hfResult.confidenceScore;
       isSynthetic = hfResult.isSynthetic;
       breakdown = hfResult.breakdown;
-      rationale = `TruthLens ML Core (${hfResult.rawLabel})`;
+      rationale = `Iris ML Core (${hfResult.rawLabel})`;
 
     } catch (hfErr: any) {
       console.warn('⚠️ [PREDICT-COUNCIL] HF Space primary engine failed, falling back:', hfErr.message);
@@ -226,7 +226,7 @@ router.post('/analyze', optionalAuth, checkRateLimit, async (
 
     let status: 'Authentic' | 'Manipulated' = 'Authentic';
     let confidenceScore = 60;
-    let rationale = 'TruthLens AI Core (HuggingFace ZeroGPU)';
+    let rationale = 'Iris AI Core (HuggingFace ZeroGPU)';
     let isSynthetic = false;
     let breakdown: Record<string, any> = {};
 
@@ -237,7 +237,7 @@ router.post('/analyze', optionalAuth, checkRateLimit, async (
         confidenceScore = hfResult.confidenceScore;
         isSynthetic = hfResult.isSynthetic;
         breakdown = hfResult.breakdown;
-        rationale = `TruthLens ML Core (${hfResult.rawLabel})`;
+        rationale = `Iris ML Core (${hfResult.rawLabel})`;
       } else {
         const assetResp = await axios.get(targetUrl, {
           responseType: 'arraybuffer',
@@ -255,7 +255,7 @@ router.post('/analyze', optionalAuth, checkRateLimit, async (
         confidenceScore = hfResult.confidenceScore;
         isSynthetic = hfResult.isSynthetic;
         breakdown = hfResult.breakdown;
-        rationale = `TruthLens ML Core (${hfResult.rawLabel})`;
+        rationale = `Iris ML Core (${hfResult.rawLabel})`;
       }
 
     } catch (hfErr: any) {

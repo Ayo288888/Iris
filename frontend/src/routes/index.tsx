@@ -17,16 +17,16 @@ import { useState } from "react";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "TruthLens — AI-Powered Deepfake Detection" },
+      { title: "Iris — AI-Powered Deepfake Detection" },
       {
         name: "description",
         content:
-          "TruthLens AI analyzes images, videos, and audio for signs of manipulation using advanced AI detection technology.",
+          "Iris AI analyzes images, videos, and audio for signs of manipulation using advanced AI detection technology.",
       },
-      { property: "og:title", content: "TruthLens — AI-Powered Deepfake Detection" },
+      { property: "og:title", content: "Iris — AI-Powered Deepfake Detection" },
       {
         property: "og:description",
-        content: "Verify media authenticity in seconds with TruthLens.",
+        content: "Verify media authenticity in seconds with Iris.",
       },
     ],
   }),
@@ -85,11 +85,11 @@ const steps = [
 const faqs = [
   {
     q: "1. What files types are supported",
-    a: "TruthLens AI supports a variety of image, video, and audio formats, including JPG, JPEG, PNG, and other commonly used file types for media analysis.",
+    a: "Iris AI supports a variety of image, video, and audio formats, including JPG, JPEG, PNG, and other commonly used file types for media analysis.",
   },
   {
-    q: "2. How accurate is TruthLens AI",
-    a: "TruthLens AI achieves industry-leading accuracy backed by ongoing research and continuously updated training datasets. Detection confidence varies based on media quality and manipulation complexity.",
+    q: "2. How accurate is Iris AI",
+    a: "Iris AI achieves industry-leading accuracy backed by ongoing research and continuously updated training datasets. Detection confidence varies based on media quality and manipulation complexity.",
   },
   {
     q: "3. Is my Uploaded Media Stored?",
@@ -97,7 +97,7 @@ const faqs = [
   },
   {
     q: "4. Can i use it for Journalism or Law Enforcement?",
-    a: "Yes — TruthLens is designed to support journalists, investigators, and law-enforcement workflows with detailed authenticity reports and forensic insights.",
+    a: "Yes — Iris is designed to support journalists, investigators, and law-enforcement workflows with detailed authenticity reports and forensic insights.",
   },
 ];
 
@@ -159,7 +159,7 @@ function HomePage() {
 
           {/* Description */}
           <p className="mx-auto mt-6 max-w-3xl text-lg leading-8 text-gray-600 sm:text-xl">
-            TruthLens AI analyzes images, videos, and audio for signs of manipulation using advanced
+            Iris AI analyzes images, videos, and audio for signs of manipulation using advanced
             AI detection technology. Get clear authenticity insights in seconds.
           </p>
 
@@ -311,7 +311,7 @@ function HomePage() {
               Ready to verify the truth?
             </h3>
             <p className="mx-auto mt-3 max-w-xl text-sm text-blue-50/90 sm:text-base">
-              Upload your first file and get fast, reliable authenticity analysis from TruthLens AI.
+              Upload your first file and get fast, reliable authenticity analysis from Iris AI.
             </p>
             <div className="mt-8">
               <Link

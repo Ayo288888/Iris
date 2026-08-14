@@ -6,13 +6,13 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/register")({
   head: () => ({
     meta: [
-      { title: "Create your account · TruthLens" },
+      { title: "Create your account · Iris" },
       {
         name: "description",
-        content: "Get started with TruthLens — verify media authenticity in seconds.",
+        content: "Get started with Iris — verify media authenticity in seconds.",
       },
-      { property: "og:title", content: "Register · TruthLens" },
-      { property: "og:description", content: "Create your TruthLens account." },
+      { property: "og:title", content: "Register · Iris" },
+      { property: "og:description", content: "Create your Iris account." },
     ],
   }),
   component: RegisterPage,
@@ -80,7 +80,7 @@ function RegisterPage() {
       localStorage.setItem("truthlens_token", data.token);
       localStorage.setItem("truthlens_user", JSON.stringify(data.user));
 
-      toast.success("Account created successfully! Welcome to TruthLens.");
+      toast.success("Account created successfully! Welcome to Iris.");
 
       // Redirect to detection gateway
       navigate({ to: "/detect" });
@@ -98,13 +98,13 @@ function RegisterPage() {
         <div className="flex flex-col justify-start bg-[#f4f6ff] px-6 pt-120 pb-12 sm:px-12">
           <div className="mb-20">
             <div className="absolute top-50 left-25">
-              <img src="/images/logo.svg" alt="TruthLens" className="h-10 w-auto" />
+              <img src="/images/logo.svg" alt="Iris" className="h-10 w-auto" />
             </div>
           </div>
           <h1 className="text-3xl font-bold sm:text-4xl">
             Get Started with
             <br />
-            <span className="text-primary">TruthLens.</span>
+            <span className="text-primary">Iris.</span>
           </h1>
           <p className="mt-4 max-w-md text-sm text-muted-foreground">
             Detect manipulated content, reduce misinformation, and verify

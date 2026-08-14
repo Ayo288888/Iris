@@ -28,7 +28,7 @@ app.use('/', detectionRoutes);
 app.get('/health', (_req: Request, res: Response) => {
   res.json({
     status:  'ok',
-    service: 'TruthLens Core Backend',
+    service: 'Iris Core Backend',
     engine:  'Node.js + HuggingFace ZeroGPU AI Core',
   });
 });
@@ -36,7 +36,7 @@ app.get('/health', (_req: Request, res: Response) => {
 app.get('/', (_req: Request, res: Response) => {
   res.json({
     success: true,
-    message: 'Welcome to the TruthLens Core Web Backend API Engine.',
+    message: 'Welcome to the Iris Core Web Backend API Engine.',
     status:  'Operational',
   });
 });
@@ -45,7 +45,7 @@ app.get('/', (_req: Request, res: Response) => {
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
-  console.log(`🚀 TruthLens backend running on port ${PORT}`);
+  console.log(`🚀 Iris backend running on port ${PORT}`);
 });
 
 export default app;
