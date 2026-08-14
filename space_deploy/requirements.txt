@@ -1,0 +1,17 @@
+torchvision
+torchaudio
+soundfile
+transformers
+ultralytics
+opencv-python-headless
+pillow
+joblib
+scikit-learn
+tldextract
+pandas
+numpy
+requests
+python-dotenv
+pydantic
+aiofiles
+python-multipart

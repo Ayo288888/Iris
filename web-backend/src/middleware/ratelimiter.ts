@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
-import { ScanHistory } from '../models/ScanHistory';
+
+// In-memory rate limiting store for stateless portfolio mode
+const scanCounts: Record<string, { count: number; resetTime: number }> = {};
 
 export const checkRateLimit = async (
   req: Request,
@@ -7,43 +9,31 @@ export const checkRateLimit = async (
   next: NextFunction
 ): Promise<void | Response> => {
   try {
-    // 1. Identify context status and assign thresholds
     const isLoggedIn = !!req.user;
-    const identifier = isLoggedIn ? req.user!.id : (req.ip || req.socket.remoteAddress || 'unknown-guest');
-    
-    // Dynamic cap allocation: Logged in users get 3, Guests get 2
-    const maxAllowedScans = isLoggedIn ? 3 : 2;
+    const identifier = isLoggedIn ? req.user!.id : (req.ip || 'unknown-guest');
+    const maxAllowedScans = isLoggedIn ? 50 : 20;
 
-    // 2. Define the rolling 24-hour window boundaries
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const now = Date.now();
+    const userRecord = scanCounts[identifier];
 
-    // 3. Query how many scans this identifier (ID or IP) has performed
-    const completedScansCount = await ScanHistory.countDocuments({
-      userId: identifier,
-      createdAt: { $gte: twentyFourHoursAgo },
-    });
+    if (!userRecord || now > userRecord.resetTime) {
+      scanCounts[identifier] = { count: 1, resetTime: now + 24 * 60 * 60 * 1000 };
+      return next();
+    }
 
-    // 4. If they hit or cross their threshold, reject the request
-    if (completedScansCount >= maxAllowedScans) {
-      const errorMessage = isLoggedIn
-        ? 'You have reached your limit of 3 scans per 24 hours.'
-        : 'You have reached your guest limit of 2 free scans per 24 hours. Please create an account or log in to get more scans!';
-
+    if (userRecord.count >= maxAllowedScans) {
       return res.status(429).json({
         success: false,
-        message: errorMessage,
-        scansUsed: completedScansCount,
+        message: 'Daily scan limit reached. Please try again tomorrow.',
+        scansUsed: userRecord.count,
         limit: maxAllowedScans,
       });
     }
 
-    // 5. Under the limit, proceed to backend analysis execution
+    userRecord.count += 1;
     return next();
   } catch (error) {
     console.error('🔴 Rate Limiter Error:', (error as Error).message);
-    return res.status(500).json({
-      success: false,
-      message: 'Internal server error evaluating platform rate thresholds.',
-    });
+    return next();
   }
 };

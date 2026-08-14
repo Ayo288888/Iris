@@ -3,9 +3,9 @@ import axios from 'axios';
 import multer from 'multer';
 import FormData from 'form-data';
 import { checkRateLimit } from '../middleware/ratelimiter';
-import { ScanHistory } from '../models/ScanHistory';
 import jwt from 'jsonwebtoken';
 import { TJwtPayload } from '../types';
+import { queryHfSpace } from '../services/hfSpaceService';
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
@@ -24,7 +24,7 @@ const optionalAuth = (req: Request, res: Response, next: any) => {
   next();
 };
 
-// ── Sightengine helpers ───────────────────────────────────────────────────────
+// ── Sightengine helpers (Fallback engine) ──────────────────────────────────
 const SE_ENDPOINT = 'https://api.sightengine.com/1.0/check.json';
 
 async function seCheckImage(fileBuffer: Buffer, filename: string): Promise<{ label: string; conf: number }> {
@@ -101,7 +101,6 @@ router.post('/request-upload', optionalAuth, checkRateLimit, async (
 
 
 // ── ROUTE 2: POST /predict-council (main AI detection, multipart) ─────────────
-// This mirrors the Python FastAPI endpoint so the frontend can POST files here.
 router.post('/predict-council', optionalAuth, checkRateLimit, upload.single('file'), async (
   req: Request, res: Response
 ): Promise<any> => {
@@ -118,59 +117,69 @@ router.post('/predict-council', optionalAuth, checkRateLimit, upload.single('fil
     const buffer = fileObj.buffer;
     const fname  = fileObj.originalname || 'upload';
 
-    const seUser   = process.env.SIGHTENGINE_API_USER   || '';
-    const seSecret = process.env.SIGHTENGINE_API_SECRET || '';
-    const seAvail  = !!(seUser && seSecret);
-
     let status: 'Authentic' | 'Manipulated' = 'Authentic';
     let confidenceScore = 60;
-    let rationale = 'Analysis unavailable';
+    let rationale = 'TruthLens AI Core (HuggingFace ZeroGPU)';
     let isSynthetic = false;
+    let breakdown: Record<string, any> = {};
 
-    // ── TEXT ─────────────────────────────────────────────────────────────
+    let detectedMode: 'image' | 'video' | 'audio' | 'text' = 'image';
     if (mode === 'text' || mime.startsWith('text/')) {
-      const text = buffer.toString('utf-8');
-      const { label, conf } = textHeuristic(text);
-      isSynthetic     = label === 'AI-Generated';
-      confidenceScore = conf;
-      status          = isSynthetic ? 'Manipulated' : 'Authentic';
-      rationale       = 'AI Text Heuristic Analysis';
-
-    // ── AUDIO ────────────────────────────────────────────────────────────
+      detectedMode = 'text';
     } else if (mode === 'audio' || mime.startsWith('audio/')) {
-      if (seAvail) {
+      detectedMode = 'audio';
+    } else if (mode === 'video' || mime.startsWith('video/')) {
+      detectedMode = 'video';
+    } else {
+      detectedMode = 'image';
+    }
+
+    // 1. Primary Engine: Query Hugging Face Space ML Models
+    try {
+      console.log(`🤖 [PREDICT-COUNCIL] Routing ${detectedMode} scan to Hugging Face Space...`);
+      const textContent = detectedMode === 'text' ? buffer.toString('utf-8') : undefined;
+      const hfResult = await queryHfSpace(detectedMode, {
+        buffer: detectedMode !== 'text' ? buffer : undefined,
+        filename: fname,
+        text: textContent,
+      });
+
+      status = hfResult.status;
+      confidenceScore = hfResult.confidenceScore;
+      isSynthetic = hfResult.isSynthetic;
+      breakdown = hfResult.breakdown;
+      rationale = `TruthLens ML Core (${hfResult.rawLabel})`;
+
+    } catch (hfErr: any) {
+      console.warn('⚠️ [PREDICT-COUNCIL] HF Space primary engine failed, falling back:', hfErr.message);
+      
+      // 2. Fallback Engine: Sightengine / Heuristics
+      const seUser   = process.env.SIGHTENGINE_API_USER   || '';
+      const seSecret = process.env.SIGHTENGINE_API_SECRET || '';
+      const seAvail  = !!(seUser && seSecret);
+
+      if (detectedMode === 'text') {
+        const text = buffer.toString('utf-8');
+        const { label, conf } = textHeuristic(text);
+        isSynthetic     = label === 'AI-Generated';
+        confidenceScore = conf;
+        status          = isSynthetic ? 'Manipulated' : 'Authentic';
+        rationale       = 'AI Text Heuristic Analysis (Fallback)';
+      } else if (detectedMode === 'audio' && seAvail) {
         const { label, conf } = await seCheckAudio(buffer, fname);
         if (label !== 'Error') {
           isSynthetic     = label === 'Synthetic';
           confidenceScore = Math.round(conf);
           status          = isSynthetic ? 'Manipulated' : 'Authentic';
-          rationale       = 'Sightengine AI-Speech Analysis';
+          rationale       = 'Sightengine AI-Speech Analysis (Fallback)';
         }
-      }
-
-    // ── VIDEO (analyse as image via Sightengine) ─────────────────────────
-    } else if (mode === 'video' || mime.startsWith('video/')) {
-      if (seAvail) {
-        // For video we send the raw bytes as an image to Sightengine's genai model
-        // (frame extraction requires ffmpeg which isn't on Render free tier)
-        const { label, conf } = await seCheckImage(buffer, fname + '.jpg');
-        if (label !== 'Error') {
-          isSynthetic     = label === 'Synthetic';
-          confidenceScore = Math.round(conf);
-          status          = isSynthetic ? 'Manipulated' : 'Authentic';
-          rationale       = 'Sightengine AI Video Analysis';
-        }
-      }
-
-    // ── IMAGE (default) ──────────────────────────────────────────────────
-    } else {
-      if (seAvail) {
+      } else if (seAvail) {
         const { label, conf } = await seCheckImage(buffer, fname);
         if (label !== 'Error') {
           isSynthetic     = label === 'Synthetic';
           confidenceScore = Math.round(conf);
           status          = isSynthetic ? 'Manipulated' : 'Authentic';
-          rationale       = 'Sightengine AI Vision Analysis';
+          rationale       = 'Sightengine AI Vision Analysis (Fallback)';
         }
       }
     }
@@ -178,29 +187,13 @@ router.post('/predict-council', optionalAuth, checkRateLimit, upload.single('fil
     const duration = ((Date.now() - start) / 1000).toFixed(2);
     console.log(`✅ [PREDICT-COUNCIL] ${status} (${confidenceScore}%) in ${duration}s`);
 
-    // Save to history (best-effort, don't fail the response if DB is down)
-    try {
-      const userId  = req.user ? req.user.id : (req.ip || 'guest');
-      const isGuest = !req.user;
-      await ScanHistory.create({
-        userId, isGuest,
-        fileName:        fname,
-        fileUrl:         undefined,
-        confidenceScore,
-        status,
-        detectionMode:   (['audio', 'image', 'video', 'text'].includes(mode) ? mode : 'image') as any,
-        analysisBreakdown: { pixelAnalysis: 0, compression: 0, frequency: 0, metadata: 0 },
-      });
-    } catch (dbErr: any) {
-      console.warn('⚠️ History save failed (non-fatal):', dbErr.message);
-    }
-
     return res.json({
       is_synthetic:      isSynthetic,
       status,
       confidence_score:  confidenceScore,
       rationale,
       analysis_duration: parseFloat(duration),
+      breakdown,
     });
 
   } catch (err: any) {
@@ -228,69 +221,62 @@ router.post('/analyze', optionalAuth, checkRateLimit, async (
       });
     }
 
-    const userId  = req.user ? req.user.id : (req.ip || 'unknown-guest');
-    const isGuest = !req.user;
-
-    // Download the asset and re-post to /predict-council internally
-    const assetResp = await axios.get(fileUrl || url!, {
-      responseType: 'arraybuffer',
-      timeout: 30000,
-      headers: { 'User-Agent': 'Mozilla/5.0' },
-    });
-
-    const buffer   = Buffer.from(assetResp.data);
-    const mimeType = String(assetResp.headers['content-type'] || '').split(';')[0];
-    const mode     = detectionMode.toLowerCase();
-
-    const seUser   = process.env.SIGHTENGINE_API_USER   || '';
-    const seSecret = process.env.SIGHTENGINE_API_SECRET || '';
-    const seAvail  = !!(seUser && seSecret);
+    const targetUrl = fileUrl || url!;
+    const mode = detectionMode.toLowerCase() as 'audio' | 'image' | 'video' | 'text';
 
     let status: 'Authentic' | 'Manipulated' = 'Authentic';
     let confidenceScore = 60;
-    let rationale = 'Analysis unavailable';
+    let rationale = 'TruthLens AI Core (HuggingFace ZeroGPU)';
     let isSynthetic = false;
+    let breakdown: Record<string, any> = {};
 
-    if (mode === 'text' || mimeType.startsWith('text/')) {
-      const text = buffer.toString('utf-8');
-      const { label, conf } = textHeuristic(text);
-      isSynthetic     = label === 'AI-Generated';
-      confidenceScore = conf;
-      status          = isSynthetic ? 'Manipulated' : 'Authentic';
-      rationale       = 'AI Text Heuristic Analysis';
-    } else if ((mode === 'audio' || mimeType.startsWith('audio/')) && seAvail) {
-      const { label, conf } = await seCheckAudio(buffer, fileName);
-      if (label !== 'Error') {
-        isSynthetic     = label === 'Synthetic';
-        confidenceScore = Math.round(conf);
-        status          = isSynthetic ? 'Manipulated' : 'Authentic';
-        rationale       = 'Sightengine AI-Speech Analysis';
+    try {
+      if (mode === 'text') {
+        const hfResult = await queryHfSpace('text', { text: targetUrl });
+        status = hfResult.status;
+        confidenceScore = hfResult.confidenceScore;
+        isSynthetic = hfResult.isSynthetic;
+        breakdown = hfResult.breakdown;
+        rationale = `TruthLens ML Core (${hfResult.rawLabel})`;
+      } else {
+        const assetResp = await axios.get(targetUrl, {
+          responseType: 'arraybuffer',
+          timeout: 30000,
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+        });
+
+        const buffer = Buffer.from(assetResp.data);
+        const hfResult = await queryHfSpace(mode, {
+          buffer,
+          filename: fileName,
+        });
+
+        status = hfResult.status;
+        confidenceScore = hfResult.confidenceScore;
+        isSynthetic = hfResult.isSynthetic;
+        breakdown = hfResult.breakdown;
+        rationale = `TruthLens ML Core (${hfResult.rawLabel})`;
       }
-    } else if (seAvail) {
-      const { label, conf } = await seCheckImage(buffer, fileName);
-      if (label !== 'Error') {
-        isSynthetic     = label === 'Synthetic';
-        confidenceScore = Math.round(conf);
-        status          = isSynthetic ? 'Manipulated' : 'Authentic';
-        rationale       = 'Sightengine AI Vision Analysis';
-      }
+
+    } catch (hfErr: any) {
+      console.warn('⚠️ [ANALYZE-GATEWAY] Primary HF Space engine error:', hfErr.message);
     }
-
-    const finalReport = await ScanHistory.create({
-      userId, isGuest,
-      fileName, fileUrl: fileUrl || url,
-      confidenceScore, status,
-      detectionMode: detectionMode as any,
-      analysisBreakdown: { pixelAnalysis: 0, compression: 0, frequency: 0, metadata: 0 },
-    });
 
     return res.json({
       success: true,
-      data: finalReport,
+      data: {
+        fileName,
+        fileUrl: targetUrl,
+        confidenceScore,
+        status,
+        detectionMode,
+        breakdown,
+      },
       is_synthetic: isSynthetic,
       status,
       confidence_score: confidenceScore,
       rationale,
+      breakdown,
     });
 
   } catch (err: any) {

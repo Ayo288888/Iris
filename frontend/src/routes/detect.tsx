@@ -20,9 +20,9 @@ import axios from "axios";
 import { toast } from "sonner";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
-let rawPythonUrl = import.meta.env.VITE_PYTHON_AI_URL || "";
-if (!rawPythonUrl || rawPythonUrl.includes("your-render-backend-url")) {
-  rawPythonUrl = "https://iris-backend.onrender.com";
+let rawPythonUrl = import.meta.env.VITE_PYTHON_AI_URL || import.meta.env.VITE_API_URL || "";
+if (!rawPythonUrl || rawPythonUrl.includes("your-render-backend-url") || rawPythonUrl.includes("iris-backend.onrender.com")) {
+  rawPythonUrl = "http://localhost:5000";
 }
 const PYTHON_AI_URL = rawPythonUrl;
 
